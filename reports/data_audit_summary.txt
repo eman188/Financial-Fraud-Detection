@@ -1,0 +1,191 @@
+1. DATASET
+Shape: (95662, 16)
+
+2. DATA QUALITY
+Missing values: 0
+Duplicate rows: 0
+Duplicate Transaction IDs: 0
+
+3. CONSTANT COLUMNS
+['CurrencyCode', 'CountryCode']
+
+4. TARGET DISTRIBUTION
+             Count  Percentage
+FraudResult                   
+0            95469     99.7982
+1              193      0.2018
+
+5. NUMERIC FEATURES
+           Amount       Value  PricingStrategy
+count    95662.00    95662.00         95662.00
+mean      6717.85     9900.58             2.26
+std     123306.80   123122.09             0.73
+min   -1000000.00        2.00             0.00
+25%        -50.00      275.00             2.00
+50%       1000.00     1000.00             2.00
+75%       2800.00     5000.00             2.00
+max    9880000.00  9880000.00             4.00
+
+Skewness:
+Amount             51.10
+Value              51.29
+PricingStrategy     1.66
+dtype: float64
+
+Outliers:
+Amount: 24441 (25.55%)
+Value: 9021 (9.43%)
+
+6. CATEGORICAL FEATURES
+
+ProviderId:
+ProviderId
+ProviderId_4    38189
+ProviderId_6    34186
+ProviderId_5    14542
+ProviderId_1     5643
+ProviderId_3     3084
+ProviderId_2       18
+
+ProductId:
+ProductId
+ProductId_6     32635
+ProductId_3     24344
+ProductId_10    15384
+ProductId_15    11964
+ProductId_1      2885
+ProductId_4      2403
+ProductId_21     1512
+ProductId_11     1377
+ProductId_19      965
+ProductId_14      789
+ProductId_13      296
+ProductId_2       236
+ProductId_20      216
+ProductId_8       197
+ProductId_24      175
+ProductId_22      112
+ProductId_7        86
+ProductId_27       31
+ProductId_5        25
+ProductId_9        17
+ProductId_16       10
+ProductId_12        2
+ProductId_23        1
+
+ProductCategory:
+ProductCategory
+financial_services    45405
+airtime               45027
+utility_bill           1920
+data_bundles           1613
+tv                     1279
+ticket                  216
+movies                  175
+transport                25
+other                     2
+
+ChannelId:
+ChannelId
+ChannelId_3    56935
+ChannelId_2    37141
+ChannelId_5     1048
+ChannelId_1      538
+
+7. IDENTIFIERS
+TransactionId: unique=95662, repeated rows=0
+BatchId: unique=94809, repeated rows=853
+AccountId: unique=3633, repeated rows=92029
+SubscriptionId: unique=3627, repeated rows=92035
+CustomerId: unique=3742, repeated rows=91920
+
+Transactions per Account:
+count     3633.00
+mean        26.33
+std        520.21
+min          1.00
+25%          2.00
+50%          4.00
+75%         14.00
+max      30893.00
+Name: count, dtype: float64
+
+8. AMOUNT AND VALUE
+Correlation: 0.98969213599011
+Mismatch count: 2565
+Mismatch percentage: 2.681
+
+Mismatch by target (% within each class):
+col_0         False  True 
+FraudResult               
+0            97.326  2.674
+1            93.782  6.218
+
+9. TRANSACTION TIME
+Invalid dates: 0
+Date range: 2018-11-15 02:18:49+00:00 to 2019-02-13 10:01:28+00:00
+Transactions by year:
+TransactionStartTime
+2018    48107
+2019    47555
+Name: count, dtype: int64
+
+10. FRAUD RATE BY CATEGORICAL FEATURE
+
+ProviderId:
+              Transactions  Fraud_Cases  Fraud_Rate
+ProviderId                                         
+ProviderId_1          5643           57       1.010
+ProviderId_2            18            0       0.000
+ProviderId_3          3084           64       2.075
+ProviderId_4         38189            5       0.013
+ProviderId_5         14542           64       0.440
+ProviderId_6         34186            3       0.009
+
+ProductId:
+              Transactions  Fraud_Cases  Fraud_Rate
+ProductId                                          
+ProductId_1           2885            0       0.000
+ProductId_10         15384            6       0.039
+ProductId_11          1377            0       0.000
+ProductId_12             2            0       0.000
+ProductId_13           296            6       2.027
+ProductId_14           789            0       0.000
+ProductId_15         11964          157       1.312
+ProductId_16            10            0       0.000
+ProductId_19           965            0       0.000
+ProductId_2            236            0       0.000
+ProductId_20           216            0       0.000
+ProductId_21          1512            4       0.265
+ProductId_22           112            2       1.786
+ProductId_23             1            0       0.000
+ProductId_24           175            0       0.000
+ProductId_27            31            0       0.000
+ProductId_3          24344           12       0.049
+ProductId_4           2403            0       0.000
+ProductId_5             25            2       8.000
+ProductId_6          32635            1       0.003
+ProductId_7             86            0       0.000
+ProductId_8            197            0       0.000
+ProductId_9             17            3      17.647
+
+ProductCategory:
+                    Transactions  Fraud_Cases  Fraud_Rate
+ProductCategory                                          
+airtime                    45027           18       0.040
+data_bundles                1613            0       0.000
+financial_services         45405          161       0.355
+movies                       175            0       0.000
+other                          2            0       0.000
+ticket                       216            0       0.000
+transport                     25            2       8.000
+tv                          1279            0       0.000
+utility_bill                1920           12       0.625
+
+ChannelId:
+             Transactions  Fraud_Cases  Fraud_Rate
+ChannelId                                         
+ChannelId_1           538            4       0.743
+ChannelId_2         37141            5       0.013
+ChannelId_3         56935          184       0.323
+ChannelId_5          1048            0       0.000
