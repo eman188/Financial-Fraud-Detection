@@ -11,6 +11,12 @@ venv/
 
 # Environment variables and secrets
 .env
+.streamlit/secrets.toml
+
+# Private competition data and local artifacts
+data/training.csv
+models/*.joblib
+models/model_metadata.json
 
 # System files
 .DS_Store
