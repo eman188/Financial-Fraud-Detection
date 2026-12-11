@@ -17,7 +17,7 @@ Audit: no missing values, duplicate rows, or duplicate TransactionId values; Cur
 
 The target is `FraudResult` (1 fraud, 0 non-fraud). Twelve inputs are used: numeric `Amount`, `Value`, `Hour`, `DayOfWeek`, `DayOfMonth`, `Month`, `IsWeekend`; categorical `ProviderId`, `ProductId`, `ProductCategory`, `ChannelId`, `PricingStrategy`. Time is derived from transaction start time in UTC. Transaction, batch, account, subscription, and customer identifiers, the target, and constant location/currency columns are excluded.
 
-A fixed seed (42) creates stratified 64% fit / 16% validation / 20% holdout partitions: fit 61,223 records (123 fraud), validation 15,306 (31), test 19,133 (39). Imputation, robust scaling, and one-hot encoding are in each scikit-learn Pipeline; they are fit within training data/folds only. Four randomized RF settings use three-fold stratified CV on fit data only. Feature ranking is fit-only. Model/threshold decisions use validation, and the final holdout is evaluated once after refitting on fit+validation. The split is random, not future-time based.
+A fixed seed (42) creates stratified 64% fit / 16% validation / 20% holdout partitions: fit 61,223 records (123 fraud), validation 15,306 (31), holdout 19,133 (39). Imputation, scaling, and one-hot encoding are inside each scikit-learn Pipeline and fit within training data/folds only. Four randomized RF settings use three-fold stratified CV on fit data only. Feature ranking is fit-only. Model/threshold decisions use validation; the 12-feature model is refit on fit+validation. The holdout was previously examined for the 8-feature finalist, so its new score is a repeat estimate rather than a pristine independent test. The split is random, not future-time based.
 
 ## 4. Models and validation results
 
@@ -26,11 +26,11 @@ A prior-only DummyClassifier is the baseline; it predicts no fraud at threshold 
 | Model                  | Precision | Recall |    F1 |    AP | ROC-AUC |     TN / FP / FN / TP |
 | ---------------------- | --------: | -----: | ----: | ----: | ------: | --------------------: |
 | Dummy (prior baseline) |     0.000 |  0.000 | 0.000 | 0.002 |   0.500 |   15,275 / 0 / 31 / 0 |
-| Logistic Regression    |     0.279 |  1.000 | 0.437 | 0.579 |   0.999 |  15,195 / 80 / 0 / 31 |
-| Decision Tree          |     0.707 |  0.935 | 0.806 | 0.936 |   0.968 |  15,263 / 12 / 2 / 29 |
-| Random Forest          |     0.659 |  0.935 | 0.773 | 0.922 |   1.000 |  15,260 / 15 / 2 / 29 |
-| K-Nearest Neighbors    |     0.893 |  0.806 | 0.847 | 0.896 |   0.984 |   15,272 / 3 / 6 / 25 |
-| Gaussian Naive Bayes   |     0.004 |  1.000 | 0.008 | 0.009 |   0.889 | 7,109 / 8166 / 0 / 31 |
+| Logistic Regression    |     0.292 |  1.000 | 0.453 | 0.575 |   0.999 |  15,200 / 75 / 0 / 31 |
+| Decision Tree          |     0.857 |  0.968 | 0.909 | 0.922 |   0.984 | 15,270 / 5 / 1 / 30 |
+| Random Forest (12)     |     0.964 |  0.871 | 0.915 | 0.974 |   1.000 | 15,274 / 1 / 4 / 27 |
+| K-Nearest Neighbors    |     0.885 |  0.742 | 0.807 | 0.892 |   0.984 | 15,272 / 3 / 8 / 23 |
+| Gaussian Naive Bayes   |     0.004 |  1.000 | 0.008 | 0.009 |   0.889 | 7,109 / 8,166 / 0 / 31 |
 
 ![Validation model comparison](figures/model_comparison.png)
 
@@ -47,25 +47,25 @@ Random Forest impurity importance from fit data ranks the top eight raw predicto
 | RF (all 12 features)     | 0.974 | 0.915 |   1 / 4 |
 | RF (selected 8 features) | 0.922 | 0.773 |  15 / 2 |
 
-The compact subset reduces inputs but does not improve these observed validation scores. It is a required experiment, not a claimed improvement. Impurity feature importance is not causal and may favor particular variable types.
+The compact subset uses fewer inputs but performs worse on validation. Since this difference is substantial, the 12-feature model is used for final training; the 8-feature model is retained only for the required comparison. Impurity importance is not causal and may favor some variable types.
 
 ### Scaling for KNN
 
-A stratified 8,000-row fit sample and 5,000-row validation sample were used. AP was 0.8666 and F1 was 0.9000 both with raw and RobustScaler-transformed numeric features. This sample has only ten frauds; the result provides weak evidence of no material performance change. Amount and Value are strongly correlated and dominate Euclidean distance, which helps explain why scaling did not alter the rounded result here.
+A stratified 8,000-row fit sample and 5,000-row validation sample were used. With all 12 inputs, RobustScaler increased KNN average precision from 0.8523 to 0.8666; F1 remained 0.9000 at threshold 0.50. The validation subsample had ten frauds, so this difference should be interpreted cautiously.
 
 ### Underfit/overfit and tuning
 
-Decision tree depth 1 yields train/validation F1 of 0.177/0.182 (underfit); depth 5 yields 0.369/0.345; unrestricted yields 0.794/0.778 and shows a larger train–validation gap. The evidence indicates underfitting and a variance tendency, but not severe overfit in this run. The randomized RF CV search selected `{"classifier__n_estimators": 150, "classifier__min_samples_leaf": 4, "classifier__max_features": 0.5, "classifier__max_depth": 30}` with mean 3-fold AP 0.893.
+Decision tree depth 1 yields train/validation F1 of 0.177/0.182 (underfit); depth 5 yields 0.462/0.444; unrestricted yields 0.984/0.885, showing a clear train–validation gap. The randomized RF CV search on all 12 features selected `{"classifier__n_estimators": 100, "classifier__min_samples_leaf": 1, "classifier__max_features": 0.5, "classifier__max_depth": 30}` with mean 3-fold AP 0.895.
 
 The NumPy KNN implementation matched scikit-learn's predictions on 100/100 validation examples using identical preprocessed arrays and k=5.
 
 ## 6. Threshold and final holdout
 
-Validation threshold grid minimizes FP + 10×FN and selected **0.70**. The score itself is not calibrated. On the single untouched holdout, precision=0.761, recall=0.897, F1=0.824, average precision=0.936, ROC-AUC=0.987. Confusion matrix in TN, FP, FN, TP order is 19,083, 11, 4, 35. There are 39 positive cases, so each missed/caught case changes recall by about 2.6 percentage points. The error rates are uncertain.
+Validation threshold grid minimizes FP + 10×FN and selected **0.30**. On validation, precision=0.938, recall=0.968, F1=0.952, with 2 FP and 1 FN. The score is not calibrated. On the 12-feature model's holdout pass, precision=0.818, recall=0.923, F1=0.867, average precision=0.941, and ROC-AUC=0.987. Confusion matrix (TN, FP, FN, TP): 19,086, 8, 3, 36. The holdout contains 39 frauds. It was previously scored for the 8-feature candidate, so this second result is not a pristine independent test estimate.
 
-![Untouched holdout confusion matrix](figures/holdout_confusion_matrix.png)
+![12-feature model holdout confusion matrix](figures/holdout_confusion_matrix.png)
 
-The 4 false negatives are missed fraud cases; 11 false positives consume review capacity. This tradeoff should be revisited with actual analyst costs and a newer time-separated evaluation. No individual transaction details are reproduced in this report.
+The 3 false negatives represent missed fraud cases; 8 false positives consume review capacity. One threshold error can have real cost; the assumed 10:1 ratio should be checked with analysts. A newer time-separated test is needed for an unbiased generalization estimate. No individual transaction details are reproduced.
 
 ## 7. Robustness and application
 
@@ -73,10 +73,10 @@ The fixed tuned model and threshold were tested on altered copies of validation 
 
 | Validation condition  | Precision | Recall |    AP | FP / FN |
 | --------------------- | --------: | -----: | ----: | ------: |
-| Clean validation      |     0.879 |  0.935 | 0.955 |   4 / 2 |
-| 10% missing values    |     0.870 |  0.645 | 0.808 |  3 / 11 |
-| 10%-SD numeric noise  |     0.923 |  0.774 | 0.867 |   2 / 7 |
-| Amount and Value ×1.5 |     0.619 |  0.839 | 0.684 |  16 / 5 |
+| Clean validation      |     0.938 |  0.968 | 0.961 |   2 / 1 |
+| 10% missing values    |     0.929 |  0.839 | 0.908 |   2 / 5 |
+| 10%-SD numeric noise  |     0.903 |  0.903 | 0.949 |   3 / 3 |
+| Amount and Value ×1.5 |     0.636 |  0.903 | 0.745 |  16 / 3 |
 
 ![Validation robustness comparisons](figures/robustness.png)
 
@@ -84,7 +84,7 @@ The Streamlit app accepts a single transaction with free-text categories or a CS
 
 ## 8. Limitations, reproducibility, and disclosure
 
-This is a historical dataset with 193 positives and a random stratified test split. It does not guarantee current fraud detection, temporal generalization, probability calibration, financial benefit, or fairness across user groups. The transaction context is incomplete and the assumed 10:1 cost ratio is not empirically validated. Operational deployment would require newer time-based data, calibration study, drift monitoring, subgroup error review, and human appeal/review safeguards.
+This is a historical dataset with 193 positives and a random stratified split. The holdout was examined for both the 8-feature and revised 12-feature candidate, so the latter score is not a pristine independent estimate. Results do not establish current fraud detection, temporal generalization, probability calibration, financial benefit, or fairness across user groups. The transaction context is incomplete and the assumed 10:1 cost ratio is not empirically validated. A newer time-based test, calibration study, drift monitoring, subgroup error review, and human appeal/review safeguards would be needed before operational use.
 
 Reproduce locally (keep the licensed data file private): `python -m src.run_experiments --data data/training.csv`. Tests: `python -m unittest discover -s tests -v`. App: `python -m streamlit run app/streamlit_app.py`. Requirements and the fixed seed are in `requirements.txt` and the runner. Experiment results are in `reports/experiment_results.json`, plots in `reports/figures/`, and unsuccessful trials in `reports/experiment_log.md`.
 

@@ -28,7 +28,7 @@ The experiment runner writes `reports/experiment_results.json` and report figure
 
 - Fixed seed: `42`.
 - Split: stratified 64% fit / 16% validation / 20% final holdout. Preprocessing is in each scikit-learn Pipeline, so imputers, scalers, and encoders are fit on each training fold only.
-- Model selection and threshold selection use only fit/validation partitions. The final holdout is evaluated once after refitting on fit + validation.
+- Model selection and threshold selection use fit/validation partitions. The 12-feature finalist is refit on fit + validation; the 20% holdout was previously reported for the 8-feature candidate, so the revised holdout score is not a pristine independent test.
 - Six baselines are reported: prior-only DummyClassifier and five course-listed classifiers (Logistic Regression, Decision Tree, Random Forest, KNN, Gaussian Naive Bayes).
 - KNN scratch implementation is in `src/fraud_detection.py`; its predictions are compared with scikit-learn on identical preprocessed inputs.
 - Test suite (standard library `unittest`, no extra test runner needed):
