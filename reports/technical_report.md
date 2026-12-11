@@ -1,7 +1,7 @@
 # Financial Fraud Detection — Technical Report
 
 **Course:** Data Mining & Machine Learning · **Institution:** An-Najah National University, Computer Engineering  
-**Student(s):** [Fill verified name(s) and ID(s)] · **Date:** 11 December 2026
+**Students:** Eman Thaher (12326019); Thekra Khlaif (12324526) · **Date:** 11 December 2026
 
 ## 1. Problem and decision
 
@@ -23,14 +23,14 @@ A fixed seed (42) creates stratified 64% fit / 16% validation / 20% holdout part
 
 A prior-only DummyClassifier is the baseline; it predicts no fraud at threshold 0.50 and has AP ≈ 0.002. Five course-listed classifiers were compared. KNN was fit on a stratified 12,000-row fit sample to keep distance computation tractable; remaining models used the full fit partition. Hard-label metrics below use threshold 0.50, while AP and ROC-AUC use continuous scores.
 
-| Model | Precision | Recall | F1 | AP | ROC-AUC | TN / FP / FN / TP |
-|---|---:|---:|---:|---:|---:|---:|
-| Dummy (prior baseline) | 0.000 | 0.000 | 0.000 | 0.002 | 0.500 | 15,275 / 0 / 31 / 0 |
-| Logistic Regression | 0.279 | 1.000 | 0.437 | 0.579 | 0.999 | 15,195 / 80 / 0 / 31 |
-| Decision Tree | 0.707 | 0.935 | 0.806 | 0.936 | 0.968 | 15,263 / 12 / 2 / 29 |
-| Random Forest | 0.659 | 0.935 | 0.773 | 0.922 | 1.000 | 15,260 / 15 / 2 / 29 |
-| K-Nearest Neighbors | 0.893 | 0.806 | 0.847 | 0.896 | 0.984 | 15,272 / 3 / 6 / 25 |
-| Gaussian Naive Bayes | 0.004 | 1.000 | 0.008 | 0.009 | 0.889 | 7,109 / 8166 / 0 / 31 |
+| Model                  | Precision | Recall |    F1 |    AP | ROC-AUC |     TN / FP / FN / TP |
+| ---------------------- | --------: | -----: | ----: | ----: | ------: | --------------------: |
+| Dummy (prior baseline) |     0.000 |  0.000 | 0.000 | 0.002 |   0.500 |   15,275 / 0 / 31 / 0 |
+| Logistic Regression    |     0.279 |  1.000 | 0.437 | 0.579 |   0.999 |  15,195 / 80 / 0 / 31 |
+| Decision Tree          |     0.707 |  0.935 | 0.806 | 0.936 |   0.968 |  15,263 / 12 / 2 / 29 |
+| Random Forest          |     0.659 |  0.935 | 0.773 | 0.922 |   1.000 |  15,260 / 15 / 2 / 29 |
+| K-Nearest Neighbors    |     0.893 |  0.806 | 0.847 | 0.896 |   0.984 |   15,272 / 3 / 6 / 25 |
+| Gaussian Naive Bayes   |     0.004 |  1.000 | 0.008 | 0.009 |   0.889 | 7,109 / 8166 / 0 / 31 |
 
 ![Validation model comparison](figures/model_comparison.png)
 
@@ -42,10 +42,10 @@ Gaussian Naive Bayes is a poor model here (many false positives); Logistic Regre
 
 Random Forest impurity importance from fit data ranks the top eight raw predictors. The comparison uses validation at threshold 0.50:
 
-| RF feature set | AP | F1 | FP / FN |
-|---|---:|---:|---:|
-| RF (all 12 features) | 0.974 | 0.915 | 1 / 4 |
-| RF (selected 8 features) | 0.922 | 0.773 | 15 / 2 |
+| RF feature set           |    AP |    F1 | FP / FN |
+| ------------------------ | ----: | ----: | ------: |
+| RF (all 12 features)     | 0.974 | 0.915 |   1 / 4 |
+| RF (selected 8 features) | 0.922 | 0.773 |  15 / 2 |
 
 The compact subset reduces inputs but does not improve these observed validation scores. It is a required experiment, not a claimed improvement. Impurity feature importance is not causal and may favor particular variable types.
 
@@ -71,23 +71,25 @@ The 4 false negatives are missed fraud cases; 11 false positives consume review 
 
 The fixed tuned model and threshold were tested on altered copies of validation data; they were not used to refit or tune the model.
 
-| Validation condition | Precision | Recall | AP | FP / FN |
-|---|---:|---:|---:|---:|
-| Clean validation | 0.879 | 0.935 | 0.955 | 4 / 2 |
-| 10% missing values | 0.870 | 0.645 | 0.808 | 3 / 11 |
-| 10%-SD numeric noise | 0.923 | 0.774 | 0.867 | 2 / 7 |
-| Amount and Value ×1.5 | 0.619 | 0.839 | 0.684 | 16 / 5 |
+| Validation condition  | Precision | Recall |    AP | FP / FN |
+| --------------------- | --------: | -----: | ----: | ------: |
+| Clean validation      |     0.879 |  0.935 | 0.955 |   4 / 2 |
+| 10% missing values    |     0.870 |  0.645 | 0.808 |  3 / 11 |
+| 10%-SD numeric noise  |     0.923 |  0.774 | 0.867 |   2 / 7 |
+| Amount and Value ×1.5 |     0.619 |  0.839 | 0.684 |  16 / 5 |
 
 ![Validation robustness comparisons](figures/robustness.png)
 
-Missingness, noise, and amount/value shifts degrade performance or increase false alarms. These controlled perturbations are diagnostic only and are not proof of production robustness. The Streamlit app accepts unseen input fields, uses the saved pipeline, shows an uncalibrated score and adjustable threshold, and recommends human review rather than automated blocking.
+The Streamlit app accepts a single transaction with free-text categories or a CSV of up to 100,000 rows. It scores each row, preserves extra columns in the download, and ignores them for modeling. Scores are uncalibrated; flagged rows are for human review only. Missingness, noise, and amount/value shifts are diagnostic perturbations, not proof of production robustness.
 
 ## 8. Limitations, reproducibility, and disclosure
 
 This is a historical dataset with 193 positives and a random stratified test split. It does not guarantee current fraud detection, temporal generalization, probability calibration, financial benefit, or fairness across user groups. The transaction context is incomplete and the assumed 10:1 cost ratio is not empirically validated. Operational deployment would require newer time-based data, calibration study, drift monitoring, subgroup error review, and human appeal/review safeguards.
 
-Reproduce locally (the licensed data file must stay private): `python -m src.run_experiments --data data/training.csv`. Tests: `python -m unittest discover -s tests -v`. App: `python -m streamlit run app/streamlit_app.py`. Requirements and fixed seed are documented in `requirements.txt` and the runner. Aggregated outputs are in `experiment_results.json`, CSVs, and figures. The report generator is `build_report.py`.
+Reproduce locally (keep the licensed data file private): `python -m src.run_experiments --data data/training.csv`. Tests: `python -m unittest discover -s tests -v`. App: `python -m streamlit run app/streamlit_app.py`. Requirements and the fixed seed are in `requirements.txt` and the runner. Experiment results are in `reports/experiment_results.json`, plots in `reports/figures/`, and unsuccessful trials in `reports/experiment_log.md`.
 
-**AI assistance disclosure:** Generative AI assisted with code organization, debugging, documentation, report drafting, and the interface. The experiments were executed locally; students must inspect, reproduce, explain, and defend the implementation themselves. **Individual contributions:** [Replace this with verified names, IDs, and actual work performed before submission.]
+**AI assistance disclosure:** Generative AI assisted with code organization, debugging, documentation, report drafting, and the interface. The experiments were executed locally; students must inspect, reproduce, explain, and defend the implementation themselves. **Individual contributions:**
+Student 1 (eman thaher): Data understanding, preprocessing, application, and report preparation.
+Student 2 (thekra khlaif): Experiments, evaluation, preprocessing, and model implementation.
 
 **Dataset reference:** Zindi, Xente Fraud Detection Challenge, https://zindi.africa/competitions/xente-fraud-detection-challenge/data. See the source terms and private-data warning in `data/data_dictionary.md` and `README.md`.

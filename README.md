@@ -1,6 +1,6 @@
 # Financial Fraud Detection — Decision Support System
 
-Course project for **Data Mining & Machine Learning**. This repository contains a reproducible, leakage-aware binary classifier and a Streamlit interface that flags transactions for human review.
+Course project for **Data Mining & Machine Learning**. This repository contains a reproducible binary classifier and a Streamlit app for scoring one transaction or a user-supplied CSV.
 
 ## Dataset and source terms — read before pushing
 
@@ -22,7 +22,7 @@ python -m venv .venv
 
 On macOS/Linux, replace `.venv\Scripts\python.exe` with `.venv/bin/python`.
 
-The experiment runner writes aggregate tables/plots and `reports/experiment_results.json`. It saves the fitted model only under the ignored `models/` directory. The app will ask for a local training run if that artifact is absent. Do not upload the CSV or serialized model.
+The experiment runner writes `reports/experiment_results.json` and report figures. It saves the fitted model only under the ignored `models/` directory. The app asks for a local training run if the model artifact is absent. Do not upload the CSV or serialized model.
 
 ## Reproducibility and validation
 
@@ -43,7 +43,6 @@ The model score is **not calibrated** and is not a reliable probability. The app
 
 - `src/`: shared feature engineering, preprocessing and experiments.
 - `notebooks/01_data_understanding.ipynb`: exploratory notebook (historical experimentation; use the reproducible runner/report for final metrics).
-- `app/streamlit_app.py`: unseen-input decision support interface.
-- `reports/technical_report.docx` and `reports/technical_report.md`: final report and source.
-- `reports/experiment_log.md`, aggregate results, CSV tables, and figures.
-- `reports/ai_assistance_and_contributions.md`: disclosure and contribution template to complete before submission.
+- `app/streamlit_app.py`: single-entry and batch-CSV prediction interface.
+- `reports/technical_report.docx` (submission copy) and `reports/technical_report.md` (editable text).
+- `reports/experiment_log.md`, `reports/experiment_results.json`, audit notes, and figures. The report includes the AI-use disclosure and student contribution statement.
