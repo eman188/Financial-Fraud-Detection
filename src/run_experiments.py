@@ -175,6 +175,13 @@ def model_factories(features):
     }
 
 
+def select_feature_sets(feature_importance: dict[str, float]):
+    """Keep the ranked top eight for comparison and all inputs for final training."""
+    selected_subset = list(feature_importance)[:8]
+    final_features = list(FEATURE_COLUMNS)
+    return selected_subset, final_features
+
+
 def calculate_feature_importance(X_train, y_train) -> dict[str, float]:
     """Aggregate RF impurity importance back to the 12 raw input features."""
     pipeline = make_pipeline(
@@ -273,7 +280,7 @@ def run(data_path: Path) -> dict:
             "fraud_cases": int(y.sum()),
             "fraud_rate": float(y.mean()),
             "seed": SEED,
-            "split": "stratified 64% fit / 16% validation / 20% untouched test",
+            "split": "stratified 64% fit / 16% validation / 20% holdout",
         },
         "class_counts": {
             "fit": {str(k): int(v) for k, v in y_fit.value_counts().sort_index().items()},
@@ -284,9 +291,15 @@ def run(data_path: Path) -> dict:
 
     # All feature rankings are computed on the fit partition, never on validation/test.
     feature_importance = calculate_feature_importance(X_fit, y_fit)
-    selected_features = list(feature_importance)[:8]
+    selected_features, final_features = select_feature_sets(feature_importance)
     results["feature_importance"] = feature_importance
     results["selected_features"] = selected_features
+    results["final_features"] = final_features
+    results["final_model_feature_count"] = len(final_features)
+    results["holdout_note"] = (
+        "The 20% holdout was previously evaluated for the 8-feature finalist. "
+        "The revised 12-feature score is reported transparently but is not a pristine independent test."
+    )
 
     # Compare all 12 engineered input features with the fit-only top-8 subset.
     full_rf, full_row, _ = fit_and_score(
@@ -328,20 +341,20 @@ def run(data_path: Path) -> dict:
     comparison_rows = []
     baseline, baseline_row, _ = fit_and_score(
         "Dummy (prior baseline)",
-        make_pipeline(DummyClassifier(strategy="prior"), features=selected_features),
-        X_fit[selected_features],
+        make_pipeline(DummyClassifier(strategy="prior"), features=final_features),
+        X_fit[final_features],
         y_fit,
-        X_valid[selected_features],
+        X_valid[final_features],
         y_valid,
     )
     comparison_rows.append(baseline_row)
 
     fitted_models = {}
     model_inputs = {"Logistic Regression": (X_fit, X_valid)}
-    for name, estimator in model_factories(selected_features).items():
+    for name, estimator in model_factories(final_features).items():
         estimator = clone(estimator)
-        train_part = X_fit[selected_features]
-        valid_part = X_valid[selected_features]
+        train_part = X_fit[final_features]
+        valid_part = X_valid[final_features]
         if name == "K-Nearest Neighbors":
             train_part, y_part = stratified_sample(train_part, y_fit, 12000)
         else:
@@ -364,11 +377,11 @@ def run(data_path: Path) -> dict:
                 random_state=SEED,
             ),
             scale_numeric=False,
-            features=selected_features,
+            features=final_features,
         )
-        estimator.fit(X_fit[selected_features], y_fit)
-        train_pred = estimator.predict(X_fit[selected_features])
-        valid_pred = estimator.predict(X_valid[selected_features])
+        estimator.fit(X_fit[final_features], y_fit)
+        train_pred = estimator.predict(X_fit[final_features])
+        valid_pred = estimator.predict(X_valid[final_features])
         overfit_rows.append(
             {
                 "model": label,
@@ -387,7 +400,7 @@ def run(data_path: Path) -> dict:
             random_state=SEED,
         ),
         scale_numeric=False,
-        features=selected_features,
+        features=final_features,
     )
     parameter_space = {
         "classifier__n_estimators": [100, 150],
@@ -407,7 +420,7 @@ def run(data_path: Path) -> dict:
         verbose=1,
     )
     start = time.perf_counter()
-    search.fit(X_fit[selected_features], y_fit)
+    search.fit(X_fit[final_features], y_fit)
     results["tuning"] = {
         "best_params": search.best_params_,
         "best_cv_average_precision": float(search.best_score_),
@@ -416,7 +429,7 @@ def run(data_path: Path) -> dict:
         "seconds": round(time.perf_counter() - start, 2),
     }
     tuned_model = search.best_estimator_
-    validation_scores = tuned_model.predict_proba(X_valid[selected_features])[:, 1]
+    validation_scores = tuned_model.predict_proba(X_valid[final_features])[:, 1]
     threshold, threshold_rows = choose_cost_threshold(y_valid, validation_scores)
     results["threshold_selection"] = {
         "threshold": threshold,
@@ -427,15 +440,15 @@ def run(data_path: Path) -> dict:
     }
 
     # Scaling controlled experiment: a stratified subsample keeps KNN feasible.
-    raw_knn_X, raw_knn_y = stratified_sample(X_fit[selected_features], y_fit, 8000, SEED)
-    raw_knn_valid_X, raw_knn_valid_y = stratified_sample(X_valid[selected_features], y_valid, 5000, SEED + 1)
+    raw_knn_X, raw_knn_y = stratified_sample(X_fit[final_features], y_fit, 8000, SEED)
+    raw_knn_valid_X, raw_knn_valid_y = stratified_sample(X_valid[final_features], y_valid, 5000, SEED + 1)
     scale_rows = []
     for label, scaled in [("Raw numeric scale", False), ("Robust-scaled numeric", True)]:
         estimator = make_pipeline(
             KNeighborsClassifier(n_neighbors=5, weights="distance", n_jobs=-1),
             scale_numeric=scaled,
             dense=True,
-            features=selected_features,
+            features=final_features,
         )
         estimator.fit(raw_knn_X, raw_knn_y)
         scores = estimator.predict_proba(raw_knn_valid_X)[:, 1]
@@ -446,10 +459,10 @@ def run(data_path: Path) -> dict:
     results["knn_scaling"] = scale_rows
 
     # Scratch KNN correctness: compare labels to sklearn on exactly the same arrays.
-    scratch_train_X, scratch_train_y = stratified_sample(X_fit[selected_features], y_fit, 300, SEED + 2)
-    scratch_valid_X, scratch_valid_y = stratified_sample(X_valid[selected_features], y_valid, 100, SEED + 3)
+    scratch_train_X, scratch_train_y = stratified_sample(X_fit[final_features], y_fit, 300, SEED + 2)
+    scratch_valid_X, scratch_valid_y = stratified_sample(X_valid[final_features], y_valid, 100, SEED + 3)
     scratch_preprocessor = make_preprocessor(
-        scale_numeric=True, dense=True, features=selected_features
+        scale_numeric=True, dense=True, features=final_features
     )
     scratch_train_matrix = scratch_preprocessor.fit_transform(scratch_train_X)
     scratch_valid_matrix = scratch_preprocessor.transform(scratch_valid_X)
@@ -471,20 +484,20 @@ def run(data_path: Path) -> dict:
     # threshold are kept fixed; these are stress tests, not model-selection data.
     robustness_rows = []
     rng = np.random.default_rng(SEED)
-    missing_copy = X_valid[selected_features].copy()
+    missing_copy = X_valid[final_features].copy()
     missing_mask = rng.random(missing_copy.shape) < 0.10
     missing_copy = missing_copy.mask(missing_mask)
-    noisy_copy = X_valid[selected_features].copy()
+    noisy_copy = X_valid[final_features].copy()
     for feature in NUMERIC_FEATURES:
         if feature in noisy_copy:
             spread = float(X_fit[feature].std())
             noisy_copy[feature] = noisy_copy[feature] + rng.normal(0, 0.10 * spread, len(noisy_copy))
-    shifted_copy = X_valid[selected_features].copy()
+    shifted_copy = X_valid[final_features].copy()
     for feature in ("Amount", "Value"):
         if feature in shifted_copy:
             shifted_copy[feature] = shifted_copy[feature] * 1.5
     for condition, altered in [
-        ("Clean validation", X_valid[selected_features]),
+        ("Clean validation", X_valid[final_features]),
         ("10% missing values", missing_copy),
         ("10%-SD numeric noise", noisy_copy),
         ("Amount and Value ×1.5", shifted_copy),
@@ -495,21 +508,24 @@ def run(data_path: Path) -> dict:
         )
     results["robustness"] = robustness_rows
 
-    # One final refit, followed by one and only one holdout evaluation.
+    # Refit the 12-feature finalist on fit + validation. The holdout was
+    # previously reported for the 8-feature candidate, so this estimate is
+    # disclosed as a repeat evaluation rather than a pristine independent test.
     X_refit = pd.concat([X_fit, X_valid], axis=0)
     y_refit = pd.concat([y_fit, y_valid], axis=0)
     final_model = clone(tuned_model)
-    final_model.fit(X_refit[selected_features], y_refit)
-    test_scores = final_model.predict_proba(X_test[selected_features])[:, 1]
+    final_model.fit(X_refit[final_features], y_refit)
+    test_scores = final_model.predict_proba(X_test[final_features])[:, 1]
     test_metrics = metric_row(y_test, test_scores, threshold)
-    results["untouched_test"] = test_metrics
-    results["test_evaluations"] = 1
+    results["holdout_evaluation"] = test_metrics
+    results["test_evaluations"] = 2
+
 
     # Save the deployable model locally only; training data/model binaries stay out of Git.
     joblib.dump(final_model, MODEL_PATH)
     metadata = {
         "threshold": threshold,
-        "features": selected_features,
+        "features": final_features,
         "target": TARGET_COLUMN,
         "score_semantics": "uncalibrated ranking score; not a reliable probability",
         "seed": SEED,

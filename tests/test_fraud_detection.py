@@ -14,6 +14,7 @@ from src.fraud_detection import (
     predict_transaction,
     score_transactions,
 )
+from src.run_experiments import select_feature_sets
 
 
 class FraudDetectionTests(unittest.TestCase):
@@ -90,6 +91,15 @@ class FraudDetectionTests(unittest.TestCase):
 
         self.assertTrue(np.isfinite(transformed).all())
         self.assertEqual(transformed.shape[0], 1)
+
+    def test_final_feature_set_keeps_all_inputs_and_subset_only_selects_top_eight(self):
+        importance = {feature: float(index) for index, feature in enumerate(reversed(FEATURE_COLUMNS))}
+
+        selected, final_features = select_feature_sets(importance)
+
+        self.assertEqual(len(selected), 8)
+        self.assertEqual(selected, list(reversed(FEATURE_COLUMNS))[:8])
+        self.assertEqual(final_features, list(FEATURE_COLUMNS))
 
     def test_batch_scoring_handles_unseen_rows_and_keeps_target_out_of_inputs(self):
         class FixedScores:
