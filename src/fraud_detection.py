@@ -134,6 +134,36 @@ def make_preprocessor(
     )
 
 
+def score_transactions(
+    model: Any,
+    raw_transactions: pd.DataFrame,
+    *,
+    features: tuple[str, ...] | list[str],
+    threshold: float,
+) -> pd.DataFrame:
+    """Score any number of unseen transactions using the training feature schema."""
+    if not 0.0 <= float(threshold) <= 1.0:
+        raise ValueError("threshold must be between 0 and 1")
+    if raw_transactions.empty:
+        raise ValueError("the transaction file contains no rows")
+    engineered = engineer_features(raw_transactions)
+    missing = sorted(set(features).difference(engineered.columns))
+    if missing:
+        raise ValueError(f"model features are unavailable: {', '.join(missing)}")
+    scores = np.asarray(
+        model.predict_proba(engineered.loc[:, list(features)])[:, 1], dtype=float
+    )
+    if len(scores) != len(raw_transactions) or not np.isfinite(scores).all():
+        raise ValueError("model returned invalid transaction scores")
+    return pd.DataFrame(
+        {
+            "risk_score": scores,
+            "decision": np.where(scores >= threshold, "Review", "Not flagged"),
+        },
+        index=raw_transactions.index,
+    )
+
+
 def predict_transaction(
     model: Any,
     raw_transaction: pd.DataFrame,
@@ -142,14 +172,11 @@ def predict_transaction(
     threshold: float,
 ) -> tuple[int, float]:
     """Return the thresholded label and the model's uncalibrated positive score."""
-    if not 0.0 <= float(threshold) <= 1.0:
-        raise ValueError("threshold must be between 0 and 1")
-    engineered = engineer_features(raw_transaction)
-    missing = sorted(set(features).difference(engineered.columns))
-    if missing:
-        raise ValueError(f"model features are unavailable: {', '.join(missing)}")
-    score = float(model.predict_proba(engineered.loc[:, list(features)])[:, 1][0])
-    return int(score >= threshold), score
+    result = score_transactions(
+        model, raw_transaction, features=features, threshold=threshold
+    )
+    score = float(result["risk_score"].iloc[0])
+    return int(result["decision"].iloc[0] == "Review"), score
 
 
 def predict_knn_from_scratch(

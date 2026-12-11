@@ -12,6 +12,7 @@ from src.fraud_detection import (
     prepare_features,
     predict_knn_from_scratch,
     predict_transaction,
+    score_transactions,
 )
 
 
@@ -89,6 +90,28 @@ class FraudDetectionTests(unittest.TestCase):
 
         self.assertTrue(np.isfinite(transformed).all())
         self.assertEqual(transformed.shape[0], 1)
+
+    def test_batch_scoring_handles_unseen_rows_and_keeps_target_out_of_inputs(self):
+        class FixedScores:
+            def predict_proba(self, frame):
+                self.columns = frame.columns.tolist()
+                return np.array([[0.2, 0.8], [0.8, 0.2], [0.4, 0.6]])
+
+        model = FixedScores()
+        raw = self.sample_transactions()
+        raw.loc[2, "ProviderId"] = "new-provider"
+
+        result = score_transactions(
+            model,
+            raw,
+            features=("Amount", "ProviderId"),
+            threshold=0.5,
+        )
+
+        self.assertEqual(result["decision"].tolist(), ["Review", "Not flagged", "Review"])
+        self.assertEqual(result["risk_score"].tolist(), [0.8, 0.2, 0.6])
+        self.assertEqual(model.columns, ["Amount", "ProviderId"])
+        self.assertEqual(len(result), len(raw))
 
     def test_predict_transaction_returns_decision_and_uncalibrated_score(self):
         class FixedScoreModel:
