@@ -48,6 +48,8 @@ st.markdown(
     .hero h1 { color: white; margin: .35rem 0 .25rem 0; font-size: 2rem; }
     .hero p { color: #d6e5ef; margin: 0; font-size: 1rem; }
     .note { color: #536579; font-size: .88rem; }
+    .schema-note { margin: -.2rem 0 1rem; padding: .65rem .85rem; background: #e7f5f5;
+      border-left: 4px solid #137c82; border-radius: 6px; color: #234857; }
     [data-testid="stMetric"] { background: white; padding: .9rem 1rem;
       border: 1px solid #e2e9f0; border-radius: 12px;
       box-shadow: 0 2px 8px rgba(15, 35, 55, .04); }
@@ -60,7 +62,7 @@ st.markdown(
     <div class="hero">
       <div class="eyebrow">TRANSACTION RISK WORKBENCH</div>
       <h1>Fraud review</h1>
-      <p>Score one transaction or upload your own CSV and review the results.</p>
+      <p>Enter 8 source fields; the timestamp creates 5 calendar features, giving the model 12 inputs.</p>
     </div>
     """,
     unsafe_allow_html=True,
@@ -199,6 +201,10 @@ with batch_tab:
         "but are not used as model inputs. The file is processed locally and is not saved."
     )
     st.caption("Required columns: " + ", ".join(RAW_INPUT_COLUMNS))
+    st.caption(
+        "These 8 raw columns are transformed into 12 model inputs; "
+        "TransactionStartTime supplies Hour, DayOfWeek, DayOfMonth, Month, and IsWeekend."
+    )
     st.download_button(
         "Download CSV template",
         data=transaction_template().to_csv(index=False).encode("utf-8"),
